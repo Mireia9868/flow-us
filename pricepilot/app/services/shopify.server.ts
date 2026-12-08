@@ -157,7 +157,24 @@ function chunks<T>(items: T[], size: number): T[][] {
   return out;
 }
 
-/** 按商品分组调用 productVariantsBulkUpdate 写回价格 */
+const MAX_RETRIES = 5;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** 从 GraphQL 响应中识别限流，并给出建议等待毫秒数 */
+function throttleInfo(body: any): { throttled: boolean; waitMs: number } {
+  const errors = body?.errors ?? [];
+  const throttled = errors.some((e: any) => e?.extensions?.code === "THROTTLED");
+  const status = body?.extensions?.cost?.throttleStatus;
+  if (!throttled) return { throttled: false, waitMs: 0 };
+
+  // 按可用容量与恢复速率估算；最多等 5 秒，避免长阻塞
+  const deficit = status ? Math.max(0, status.maximumAvailable - status.currentlyAvailable) : 100;
+  const restoreRate = status?.restoreRate ?? 50;
+  const waitMs = Math.min(5000, Math.max(250, Math.ceil((deficit / restoreRate) * 1000)));
+  return { throttled: true, waitMs };
+}
+
+/** 按商品分组调用 productVariantsBulkUpdate 写回价格，遇限流自动退避重试 */
 export async function applyDecisions(
   admin: AdminClient,
   decisions: PriceDecision[],
@@ -185,27 +202,47 @@ export async function applyDecisions(
           compareAtPrice: compareAt != null && compareAt > 0 ? compareAt.toFixed(2) : null,
         };
       });
-      try {
-        const response = await admin.graphql(BULK_UPDATE, {
-          variables: { productId, variants },
-        });
-        const body = await response.json();
-        const errors = body.data?.productVariantsBulkUpdate?.userErrors ?? [];
-        if (body.errors?.length || errors.length) {
-          for (const err of errors) {
-            failed.push({
-              variantId: String(err.field?.join?.(".") ?? productId),
-              message: err.message,
-            });
+
+      let succeeded = false;
+      for (let attempt = 0; attempt <= MAX_RETRIES && !succeeded; attempt++) {
+        try {
+          const response = await admin.graphql(BULK_UPDATE, {
+            variables: { productId, variants },
+          });
+          const body = await response.json();
+          const info = throttleInfo(body);
+
+          if (info.throttled && attempt < MAX_RETRIES) {
+            await sleep(info.waitMs);
+            continue;
           }
-        } else {
-          applied += batch.length;
+
+          const userErrors = body.data?.productVariantsBulkUpdate?.userErrors ?? [];
+          const topErrors = (body.errors ?? []).filter(
+            (e: any) => e?.extensions?.code !== "THROTTLED",
+          );
+          if (topErrors.length || userErrors.length) {
+            for (const err of [...topErrors, ...userErrors]) {
+              failed.push({
+                variantId: String(err.field?.join?.(".") ?? productId),
+                message: err.message ?? String(err),
+              });
+            }
+          } else {
+            applied += batch.length;
+            succeeded = true;
+          }
+        } catch (error) {
+          // 网络/5xx 也做有限次退避，避免瞬时故障导致整批失败
+          if (attempt < MAX_RETRIES) {
+            await sleep(300 * (attempt + 1));
+            continue;
+          }
+          failed.push({
+            variantId: productId,
+            message: error instanceof Error ? error.message : String(error),
+          });
         }
-      } catch (error) {
-        failed.push({
-          variantId: productId,
-          message: error instanceof Error ? error.message : String(error),
-        });
       }
     }
   }

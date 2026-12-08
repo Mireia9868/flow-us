@@ -115,7 +115,11 @@ fly status && fly logs
 
 **强制 webhook 已配置**：`shopify.app.toml` 订阅了 `app/uninstalled` 与三个 GDPR compliance topics；`webhooks.app.uninstalled.tsx` 和 `webhooks.compliance.tsx` 都用 `authenticate.webhook(request)` 校验 HMAC（无效签名自动返回 401）。
 
-**扩容路径**：当前 SQLite + 单实例适合中小目录。若要多实例或大目录，需切 PostgreSQL（改 `datasource provider`、`DATABASE_URL`，移除 volume 挂载），并把 `applyDecisions` 的限流重试接上。
+**隐私政策**：公开路由 `/privacy` 已实现，部署后地址为 `https://pricepilot.fly.dev/privacy`。在 Shopify App Store listing 的 Privacy policy URL 字段填这个地址。页面明确说明本应用只读商品/库存/成本、不接触客户数据（Level 0）。
+
+**限流重试**：`applyDecisions` 会解析 GraphQL 响应的 `extensions.cost.throttleStatus`，命中 `THROTTLED` 时按恢复速率退避重试（最多 5 次，单次最多等 5 秒）；网络异常/5xx 也会做有限次退避。
+
+**扩容路径**：当前 SQLite + 单实例适合中小目录。若要多实例或大目录，需切 PostgreSQL（改 `datasource provider`、`DATABASE_URL`，移除 volume 挂载）。
 
 ---
 

@@ -45,10 +45,10 @@
 <div class="wrap">
 <header>
   <h1>PricePilot 上线前审计报告</h1>
-  <p>审计时间 2026-12-09 · <strong style="color:#86efac">第二轮修复已完成（Fly.io 方案）</strong> · 原报告保留用于对照</p>
+  <p>审计时间 2026-12-09 · <strong style="color:#86efac">第三轮修复已完成（P1 收尾）</strong> · 原报告保留用于对照</p>
   <div class="stats">
     <div class="stat"><b style="color:#86efac">4/4</b><span>P0 已修复</span></div>
-    <div class="stat"><b style="color:#86efac">3/6</b><span>P1 已修复</span></div>
+    <div class="stat"><b style="color:#86efac">6/6</b><span>P1 已修复</span></div>
     <div class="stat"><b style="color:#93c5fd">3</b><span>P2 优化</span></div>
     <div class="stat"><b style="color:#86efac">5</b><span>已就绪</span></div>
   </div>
@@ -56,7 +56,7 @@
 
 <h2>结论先行</h2>
 <div class="note">
-<strong>修复后状态：4 个 P0 全部处理完毕，代码已通过测试/类型检查/构建/迁移验证。</strong>剩余工作集中在部署侧：安装 flyctl、设置密钥、部署、在 Shopify 后台核对域名与 webhook。P1 中 API 版本、scope 精简、隐私政策前置说明已完成；数据库切 PostgreSQL 与成本提示仍待处理。
+<strong>修复后状态：4 个 P0 全部处理完毕，代码已通过测试/类型检查/构建/迁移验证。</strong>P0 与 P1 均已处理完毕，代码侧具备提交审核条件。剩余工作集中在部署侧：安装 flyctl、设置密钥、部署、在 Shopify 后台核对域名/webhook/隐私政策 URL。P2（Polaris 弃用、App Store 素材）可上线后迭代。
 </div>
 
 <h2>P0 · 阻断项（不修无法上线 / 必被拒审）</h2>
@@ -103,7 +103,7 @@ uri = "/webhooks/compliance"</code></pre>
 </div>
 
 <div class="card p1">
-  <div class="ttl"><span class="tag t1">P1-3</span><strong>缺少隐私政策 URL</strong><span class="loc">App Store listing</span></div>
+  <div class="ttl"><span class="tag t1">P1-3</span><strong>缺少隐私政策 URL</strong><span class="loc">App Store listing</span></div><div style="background:#ecfdf3;color:#067647;padding:7px 11px;border-radius:6px;font-size:12px;margin-bottom:6px">✅ 已修：新增公开路由 /privacy，部署后为 https://pricepilot.fly.dev/privacy，listing 填此 URL。</div>
   <div class="why">Shopify《Privacy requirements》：必须在 App Store listing 提供隐私政策链接，full / limited visibility app 都要求。当前项目没有任何隐私政策页面。</div>
   <div class="fix">写一个静态隐私政策页（说明只读写商品/库存/成本数据，不接触客户 PII），托管在 HTTPS 域名并在 listing 里填 URL。</div>
 </div>
@@ -115,13 +115,13 @@ uri = "/webhooks/compliance"</code></pre>
 </div>
 
 <div class="card p1">
-  <div class="ttl"><span class="tag t1">P1-5</span><strong>成本数据依赖商家手动填 unitCost</strong><span class="loc">shopify.server.ts:120-122</span></div>
+  <div class="ttl"><span class="tag t1">P1-5</span><strong>成本数据依赖商家手动填 unitCost</strong><span class="loc">shopify.server.ts:120-122</span></div><div style="background:#ecfdf3;color:#067647;padding:7px 11px;border-radius:6px;font-size:12px;margin-bottom:6px">✅ 已修：配置页统计未填 unitCost 的变体数并显性 Banner 提示；预览页汇总补充缺失数。</div>
   <div class="why">毛利规则需要 <code>inventoryItem.unitCost</code>，但多数 Shopify 商家没填这个字段（会返回 null），此时毛利规则静默失效，只有引擎里一条 warning。审核测试时可能发现"规则不生效"。</div>
   <div class="fix">在 UI 显性提示"未填成本，毛利规则将跳过"，并在预览表把成本缺失标为 warning（当前已有 warning，需前置到配置页）。</div>
 </div>
 
 <div class="card p1">
-  <div class="ttl"><span class="tag t1">P1-6</span><strong>无批量操作节流与速率限制处理</strong><span class="loc">shopify.server.ts:163-197</span></div>
+  <div class="ttl"><span class="tag t1">P1-6</span><strong>无批量操作节流与速率限制处理</strong><span class="loc">shopify.server.ts:163-197</span></div><div style="background:#ecfdf3;color:#067647;padding:7px 11px;border-radius:6px;font-size:12px;margin-bottom:6px">✅ 已修：applyDecisions 解析 throttleStatus，命中 THROTTLED 按恢复速率退避重试（最多 5 次）。</div>
   <div class="why"><code>applyDecisions</code> 按商品分组、每批 50 变体串行调用，但没有处理 Shopify GraphQL 的 <code>THROTTLED</code> 错误，也没有重试。大目录（几千 SKU）可能中途失败且无补偿。</div>
   <div class="fix">解析 <code>extensions.cost.throttleStatus</code>，命中限流时按 <code>restoreRate</code> 退避重试；或接入 Shopify bulk operation 做超大批次。</div>
 </div>

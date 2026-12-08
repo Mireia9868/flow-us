@@ -23,7 +23,11 @@ import {
   loadVariants,
   saveRules,
 } from "~/services/repository.server";
-import { resolveShopId } from "~/services/shopify.server";
+import {
+  authenticateAdmin,
+  fetchCatalogVariants,
+  resolveShopId,
+} from "~/services/shopify.server";
 import type { Guardrails, PricingRule } from "~/services/pricing-engine";
 
 export const meta: MetaFunction = () => [{ title: "规则与预览 · PricePilot" }];
@@ -34,13 +38,18 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const shopId = await resolveShopId(request);
   const state = await loadState(shopId);
   const jobs = await listJobs(shopId, 5);
-  const variants = isDemoMode() ? await loadVariants(shopId) : [];
+  const { admin } = await authenticateAdmin(request);
+  const catalog = isDemoMode()
+    ? await loadVariants(shopId)
+    : await fetchCatalogVariants(admin!, state.competitors);
+  const missingCost = catalog.filter((v) => v.cost == null).length;
   return json({
     demo: isDemoMode(),
     rules: state.rules,
     guardrails: state.guardrails,
     competitorCount: state.competitors.length,
-    variantCount: variants.length,
+    variantCount: catalog.length,
+    missingCost,
     recent: jobs.map((j) => ({
       id: j.id,
       status: j.status,
@@ -145,6 +154,14 @@ export default function RulesPage() {
       {data.demo ? (
         <Banner tone="warning" title="演示数据">
           <p>当前展示 12 个样例变体、{data.competitorCount} 条竞品价。所有操作只影响本地内存，不会写回真实店铺。</p>
+        </Banner>
+      ) : null}
+
+      {data.missingCost > 0 ? (
+        <Banner tone="warning" title={`${data.missingCost} 个变体未填写单位成本`}>
+          <p>
+            毛利保护与毛利底线依赖 Shopify 后台的单位成本（inventoryItem.unitCost）。未填写成本的变体会跳过所有毛利规则，仅在预览表标记警告。请先在 Shopify 后台补齐成本，或改用库存/竞品规则。
+          </p>
         </Banner>
       ) : null}
 

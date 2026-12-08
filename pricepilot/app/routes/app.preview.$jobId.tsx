@@ -51,6 +51,7 @@ const pct = (n: number | null | undefined) => (n == null ? "—" : `${(n * 100).
 export default function PreviewPage() {
   const { job } = useLoaderData<typeof loader>();
   const summary = job.summary;
+  const missingCost = job.changes.filter((d) => d.cost == null).length;
   const visible = job.changes.slice(0, 100);
 
   const tone = job.status === "APPLIED" ? "success"
@@ -80,6 +81,7 @@ export default function PreviewPage() {
           共 {summary.total} 个变体，{summary.changed} 个将变更（降价 {summary.priceDown} / 涨价 {summary.priceUp}）。
           平均毛利率 {summary.avgMarginBefore ?? "—"}% → {summary.avgMarginAfter ?? "—"}%。
           警告 {summary.warnings} 条。
+          {missingCost > 0 ? ` 其中 ${missingCost} 个变体未填单位成本，已跳过毛利规则。` : ""}
         </p>
       </Banner>
 
