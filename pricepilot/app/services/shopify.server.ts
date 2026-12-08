@@ -1,11 +1,19 @@
 import { shopifyApp } from "@shopify/shopify-app-remix/server";
+import { PrismaSessionStorage } from "@shopify/shopify-app-session-storage-prisma";
+import { PrismaClient } from "@prisma/client";
 import { DEMO_SHOP_ID, isDemoMode } from "./repository.server";
 import type { CompetitorRow } from "./demo-data";
 import type { PriceDecision, VariantInput } from "./pricing-engine";
 
 const SCOPES = (
-  process.env.SCOPES ?? "read_products,write_products,read_inventory,write_discounts"
+  process.env.SCOPES ?? "read_products,write_products,read_inventory"
 ).split(",");
+
+const globalRef = globalThis as typeof globalThis & { __pricepilotPrisma?: PrismaClient };
+function getPrisma(): PrismaClient {
+  if (!globalRef.__pricepilotPrisma) globalRef.__pricepilotPrisma = new PrismaClient();
+  return globalRef.__pricepilotPrisma;
+}
 
 let liveAuth: ReturnType<typeof shopifyApp> | null = null;
 
@@ -19,10 +27,16 @@ function getAuth() {
       apiSecretKey: process.env.SHOPIFY_API_SECRET,
       scopes: SCOPES,
       appUrl: process.env.SHOPIFY_APP_URL ?? "http://localhost:3000",
+      sessionStorage: new PrismaSessionStorage(getPrisma()),
     });
   }
   return liveAuth;
 }
+
+/** 供 webhook 路由使用：校验 HMAC 并返回 { topic, shop, session } */
+export const authenticate = {
+  webhook: async (request: Request) => getAuth().authenticate.webhook(request),
+};
 
 /** Demo 模式返回 null；真实模式返回已认证的 session */
 export async function authenticateAdmin(request: Request) {

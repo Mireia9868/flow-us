@@ -1,0 +1,31 @@
+# Fly.io 部署配置
+# 部署前：把 app 换成你注册的名字（全局唯一），primary_region 按需调整
+app = "pricepilot"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "3000"
+  DEMO_MODE = "0"
+  SHOPIFY_APP_URL = "https://pricepilot.fly.dev"
+  DATABASE_URL = "file:/data/pricepilot.db"
+
+# SQLite 需要单实例 + 持久化卷。若要多实例，先切 PostgreSQL 再调整此项。
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+[[mounts]]
+  source = "pricepilot_data"
+  destination = "/data"
+
+[vm]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 512

@@ -7,6 +7,28 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model Session {
+  id                   String    @id
+  shop                 String
+  state                String
+  isOnline             Boolean   @default(false)
+  scope                String?
+  expires              DateTime?
+  accessToken          String
+  userId               String?
+  firstName            String?
+  lastName             String?
+  email                String?
+  accountOwner         Boolean?
+  locale               String?
+  collaborator         Boolean?
+  emailVerified        Boolean?
+  refreshToken         String?
+  refreshTokenExpires  DateTime?
+
+  @@index([shop])
+}
+
 model Shop {
   id               String            @id
   rulesJson        String?

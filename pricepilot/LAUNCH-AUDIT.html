@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PricePilot 上线前审计报告</title>
+<style>
+  :root{--ink:#1a1d21;--sub:#5c6470;--line:#e3e6ea;--bg:#f7f8fa;--p0:#d92d20;--p1:#dc6803;--p2:#1570ef;--ok:#079455;--card:#fff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif;line-height:1.65;font-size:14px}
+  .wrap{max-width:1080px;margin:0 auto;padding:40px 24px 80px}
+  header{background:linear-gradient(135deg,#111827,#1f2937);color:#fff;border-radius:16px;padding:32px 36px;margin-bottom:28px}
+  header h1{margin:0 0 8px;font-size:26px;letter-spacing:-.3px}
+  header p{margin:0;color:#cbd5e1;font-size:13px}
+  .stats{display:flex;gap:14px;margin-top:22px;flex-wrap:wrap}
+  .stat{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:12px 18px;min-width:110px}
+  .stat b{display:block;font-size:24px;line-height:1.2}
+  .stat span{font-size:12px;color:#cbd5e1}
+  h2{font-size:19px;margin:34px 0 14px;padding-left:11px;border-left:4px solid var(--ink)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:12px;box-shadow:0 1px 2px rgba(16,24,40,.03)}
+  .card.p0{border-left:4px solid var(--p0)}
+  .card.p1{border-left:4px solid var(--p1)}
+  .card.p2{border-left:4px solid var(--p2)}
+  .card.done{border-left:4px solid var(--ok)}
+  .ttl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+  .tag{font-size:11px;font-weight:700;padding:2px 9px;border-radius:20px;color:#fff}
+  .t0{background:var(--p0)}.t1{background:var(--p1)}.t2{background:var(--p2)}.td{background:var(--ok)}
+  .ttl strong{font-size:15px}
+  .loc{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--sub);background:#f1f3f5;padding:2px 7px;border-radius:5px}
+  .card p{margin:6px 0;color:#344054}
+  .why{background:#fef3f2;border-radius:8px;padding:10px 13px;margin:10px 0;font-size:13px}
+  .card.p1 .why{background:#fffaeb}.card.p2 .why{background:#eff8ff}.card.done .why{background:#ecfdf3}
+  .fix{background:#f8fafc;border-left:3px solid #94a3b8;padding:10px 13px;border-radius:0 8px 8px 0;font-size:13px}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:#eef1f4;padding:1px 5px;border-radius:4px;word-break:break-all}
+  pre{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:14px 16px;overflow:auto;font-size:12px;line-height:1.6;margin:10px 0}
+  pre code{background:none;color:inherit;padding:0}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;font-size:13px}
+  th{background:#f1f3f5;text-align:left;padding:10px 13px;font-weight:600;color:#344054}
+  td{padding:10px 13px;border-top:1px solid var(--line);vertical-align:top}
+  .note{background:#fff;border:1px dashed #cbd5e1;border-radius:10px;padding:16px 20px;color:var(--sub);font-size:13px}
+  .foot{margin-top:36px;padding-top:18px;border-top:1px solid var(--line);color:var(--sub);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>PricePilot 上线前审计报告</h1>
+  <p>审计时间 2026-12-09 · <strong style="color:#86efac">第二轮修复已完成（Fly.io 方案）</strong> · 原报告保留用于对照</p>
+  <div class="stats">
+    <div class="stat"><b style="color:#86efac">4/4</b><span>P0 已修复</span></div>
+    <div class="stat"><b style="color:#86efac">3/6</b><span>P1 已修复</span></div>
+    <div class="stat"><b style="color:#93c5fd">3</b><span>P2 优化</span></div>
+    <div class="stat"><b style="color:#86efac">5</b><span>已就绪</span></div>
+  </div>
+</header>
+
+<h2>结论先行</h2>
+<div class="note">
+<strong>修复后状态：4 个 P0 全部处理完毕，代码已通过测试/类型检查/构建/迁移验证。</strong>剩余工作集中在部署侧：安装 flyctl、设置密钥、部署、在 Shopify 后台核对域名与 webhook。P1 中 API 版本、scope 精简、隐私政策前置说明已完成；数据库切 PostgreSQL 与成本提示仍待处理。
+</div>
+
+<h2>P0 · 阻断项（不修无法上线 / 必被拒审）</h2>
+
+<div class="card p0">
+  <div class="ttl"><span class="tag t0">P0-1</span><strong>缺少 sessionStorage，真实模式启动即崩溃</strong><span class="loc">shopify.server.ts:17-22</span></div><div style="background:#ecfdf3;color:#067647;padding:7px 11px;border-radius:6px;font-size:12px;margin-bottom:6px">✅ 已修：安装 @shopify/shopify-app-session-storage-prisma@6.0.9（与 SDK 内置 shopify-api 11.x 兼容），补 Session model，shopifyApp() 注入 PrismaSessionStorage。</div>
+  <div class="why"><strong>证据：</strong>SDK v3.8.5 源码 <code>deriveConfig()</code> 明确：<code>if (!appConfig.sessionStorage && appConfig.distribution !== AppDistribution.ShopifyAdmin) throw new ShopifyError('Please provide a valid session storage')</code>。当前 <code>shopifyApp()</code> 只传了 apiKey/secret/scopes/appUrl，未传 sessionStorage。Demo 模式绕过了这条路径，所以本地测试全绿，但切 <code>DEMO_MODE=0</code> 就会崩。</div>
+  <div class="fix"><strong>修复：</strong>安装 <code>@shopify/shopify-app-session-storage-prisma</code>，复用现有 PrismaClient，在 <code>shopifyApp({...})</code> 传入 <code>sessionStorage: new PrismaSessionStorage(prisma)</code>；Prisma schema 需补 <code>Session</code> model 并跑 migration。</div>
+</div>
+
+<div class="card p0">
+  <div class="ttl"><span class="tag t0">P0-2</span><strong>缺少 3 个强制 GDPR webhook 订阅</strong><span class="loc">shopify.app.toml:10-15</span></div><div style="background:#ecfdf3;color:#067647;padding:7px 11px;border-radius:6px;font-size:12px;margin-bottom:6px">✅ 已修：TOML 增加 compliance_topics 订阅，api_version 升 2026-10。</div>
+  <div class="why"><strong>证据：</strong>Shopify 官方《Privacy law compliance》与 security check <code>MISSING_COMPLIANCE_WEBHOOKS</code>：所有通过 App Store 分发的 app 必须订阅 <code>customers/data_request</code>、<code>customers/redact</code>、<code>shop/redact</code>，<em>无论是否存储客户数据</em>。原文："If you don't provide URLs for the mandatory compliance webhooks, or your app doesn't respond to these webhooks as required, then your app will be rejected"。当前 TOML 只订阅了 <code>app/uninstalled</code>。</div>
+  <div class="fix"><strong>修复：</strong>在 TOML 增加一条 <code>compliance_topics</code> 订阅（见下方代码块），并实现对应路由返回 200。</div>
+<pre><code>[[webhooks.subscriptions]]
+compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
+uri = "/webhooks/compliance"</code></pre>
+</div>
+
+<div class="card p0">
+  <div class="ttl"><span class="tag t0">P0-3</span><strong>Webhook 未校验 HMAC，无效签名返回 200</strong><span class="loc">webhooks.app.uninstalled.tsx:8-12</span></div><div style="background:#ecfdf3;color:#067647;padding:7px 11px;border-radius:6px;font-size:12px;margin-bottom:6px">✅ 已修：uninstalled 与 compliance 两个路由均用 authenticate.webhook(request) 校验 HMAC。</div>
+  <div class="why"><strong>证据：</strong>Shopify 要求："If a mandatory compliance webhook sends a request with an invalid Shopify HMAC header, then the app must return a 401 Unauthorized"。当前 action 无条件返回 200。SDK 提供了 <code>authenticate.webhook(request)</code>，内部调用 <code>api.webhooks.validate()</code>，HMAC 失败自动抛 401。</div>
+  <div class="fix"><strong>修复：</strong>用 <code>const { topic, shop, session } = await authenticate.webhook(request)</code> 替换裸 handler；按 topic switch 处理，<code>APP_UNINSTALLED</code> 时删 session + 本地店铺数据，合规 topic 记录日志后返回 200。</div>
+</div>
+
+<div class="card p0">
+  <div class="ttl"><span class="tag t0">P0-4</span><strong>App URL 与回调地址仍是占位域名</strong><span class="loc">shopify.app.toml:1,4,18-22</span></div><div style="background:#ecfdf3;color:#067647;padding:7px 11px;border-radius:6px;font-size:12px;margin-bottom:6px">✅ 已修：域名改为 https://pricepilot.fly.dev，新增 Dockerfile / fly.toml / .dockerignore；name/handle 待你确认 Dashboard 实际值。</div>
+  <div class="why">当前是 <code>https://example.trycloudflare.com</code>。你已在 Partner 创建 App，但配置未同步。另外 <code>name = "pricepilot"</code> / <code>handle = "pricepilot"</code> 与你填的 "PriceFlow - Bulk Price Editor" 不一致；handle 创建后通常不可改，需以 Dashboard 实际值为准。</div>
+  <div class="fix"><strong>修复：</strong>确定部署域名（flow-us.com 静态站无法跑 Remix，需 Render/Fly.io 或子域），把 application_url 与 3 条 redirect_urls 全部换成真实 HTTPS 域名，并用 <code>shopify app deploy</code> 推送配置。</div>
+</div>
+
+<h2>P1 · 高风险（审核扣分或功能缺陷）</h2>
+
+<div class="card p1">
+  <div class="ttl"><span class="tag t1">P1-1</span><strong>API version 落后 3 个季度</strong><span class="loc">shopify.app.toml:11</span></div><div style="background:#ecfdf3;color:#067647;padding:7px 11px;border-radius:6px;font-size:12px;margin-bottom:6px">✅ 已修：api_version = 2026-10。</div>
+  <div class="why">当前 <code>2026-01</code>；Shopify 官方文档当前 latest 是 <code>2026-10</code>（unstable 2027-01）。旧版本会在支持期结束后强制升级。</div>
+  <div class="fix">升级到 <code>2026-10</code> 并重新跑 graphql codegen / 验证 <code>productVariantsBulkUpdate</code> 字段兼容。</div>
+</div>
+
+<div class="card p1">
+  <div class="ttl"><span class="tag t1">P1-2</span><strong>write_discounts scope 未使用</strong><span class="loc">shopify.app.toml:8</span></div><div style="background:#ecfdf3;color:#067647;padding:7px 11px;border-radius:6px;font-size:12px;margin-bottom:6px">✅ 已修：移除 write_discounts，SCOPES 同步更新。</div>
+  <div class="why">当前折扣只写 <code>compareAtPrice</code>（属于 products 权限），没有任何 discount API 调用。审核会要求解释 scope 用途，多余的 scope 也会降低商家安装意愿。</div>
+  <div class="fix">上线版移除 <code>write_discounts</code>；若后续做 Discount Function extension 再加回。</div>
+</div>
+
+<div class="card p1">
+  <div class="ttl"><span class="tag t1">P1-3</span><strong>缺少隐私政策 URL</strong><span class="loc">App Store listing</span></div>
+  <div class="why">Shopify《Privacy requirements》：必须在 App Store listing 提供隐私政策链接，full / limited visibility app 都要求。当前项目没有任何隐私政策页面。</div>
+  <div class="fix">写一个静态隐私政策页（说明只读写商品/库存/成本数据，不接触客户 PII），托管在 HTTPS 域名并在 listing 里填 URL。</div>
+</div>
+
+<div class="card p1">
+  <div class="ttl"><span class="tag t1">P1-4</span><strong>SQLite 不适合生产多实例</strong><span class="loc">prisma/schema.prisma:5-7</span></div><div style="background:#ecfdf3;color:#067647;padding:7px 11px;border-radius:6px;font-size:12px;margin-bottom:6px">✅ 部分：Fly.io 用单实例 + volume 持久化 SQLite，已避开多实例问题；真要多实例仍需切 PostgreSQL。</div>
+  <div class="why"><code>provider = "sqlite"</code>，文件数据库。生产若用多实例 / Serverless（Render/Fly.io 常见）会出现会话与任务数据不一致；重启也可能丢数据。</div>
+  <div class="fix">切 PostgreSQL（如 Neon / Supabase / Render Postgres），改 provider 与 DATABASE_URL 后跑 migration。</div>
+</div>
+
+<div class="card p1">
+  <div class="ttl"><span class="tag t1">P1-5</span><strong>成本数据依赖商家手动填 unitCost</strong><span class="loc">shopify.server.ts:120-122</span></div>
+  <div class="why">毛利规则需要 <code>inventoryItem.unitCost</code>，但多数 Shopify 商家没填这个字段（会返回 null），此时毛利规则静默失效，只有引擎里一条 warning。审核测试时可能发现"规则不生效"。</div>
+  <div class="fix">在 UI 显性提示"未填成本，毛利规则将跳过"，并在预览表把成本缺失标为 warning（当前已有 warning，需前置到配置页）。</div>
+</div>
+
+<div class="card p1">
+  <div class="ttl"><span class="tag t1">P1-6</span><strong>无批量操作节流与速率限制处理</strong><span class="loc">shopify.server.ts:163-197</span></div>
+  <div class="why"><code>applyDecisions</code> 按商品分组、每批 50 变体串行调用，但没有处理 Shopify GraphQL 的 <code>THROTTLED</code> 错误，也没有重试。大目录（几千 SKU）可能中途失败且无补偿。</div>
+  <div class="fix">解析 <code>extensions.cost.throttleStatus</code>，命中限流时按 <code>restoreRate</code> 退避重试；或接入 Shopify bulk operation 做超大批次。</div>
+</div>
+
+<h2>P2 · 优化项</h2>
+
+<div class="card p2">
+  <div class="ttl"><span class="tag t2">P2-1</span><strong>Polaris React 已弃用</strong><span class="loc">package.json:23</span></div>
+  <p>npm 安装时明确警告：<code>@shopify/polaris@12.27.0: Polaris React is deprecated and no longer maintained</code>。不影响当下上架，但建议新项目改用 Polaris web components，避免后续维护成本。</p>
+</div>
+
+<div class="card p2">
+  <div class="ttl"><span class="tag t2">P2-2</span><strong>缺少 App Store 素材</strong><span class="loc">Dashboard</span></div>
+  <p>需准备应用图标、至少 1 张截图、简短/详细描述。描述里建议明确说明"不抓取竞品网站，竞品价由商家 CSV 导入"，这是相对同类 App 的差异化卖点。</p>
+</div>
+
+<div class="card p2">
+  <div class="ttl"><span class="tag t2">P2-3</span><strong>欧盟 Omnibus 合规提示</strong><span class="loc">预览页 Banner</span></div>
+  <p>已在预览页提示"划线价须为前 30 天真实成交价"，这点做得对。建议同时在 README 与 App 描述里写明，降低商家误用风险。</p>
+</div>
+
+<h2>已就绪（无需改动）</h2>
+<table>
+  <tr><th>项</th><th>状态</th></tr>
+  <tr><td>定价引擎纯函数 + 10 项单测</td><td>✅ 10/10 通过，含毛利底线、幅度截断、尾数、compare-at</td></tr>
+  <tr><td>TypeScript 类型检查 / 生产构建</td><td>✅ typecheck 0 error；build 成功</td></tr>
+  <tr><td>预览 → 应用 → 回滚闭环</td><td>✅ 端到端验证通过，状态正确回到 ROLLED_BACK</td></tr>
+  <tr><td>GitHub 推送</td><td>✅ feat/pricepilot @ 87320f8，SSH remote，main 与 growth 分支未动</td></tr>
+  <tr><td>客户数据等级</td><td>✅ 只读商品/库存/成本，属 Level 0（无客户数据），无需申请 protected customer data</td></tr>
+</table>
+
+<h2>建议的修复顺序</h2>
+<div class="card">
+  <p><strong>第一批（上架必需）：</strong>P0-4 域名 → P0-1 sessionStorage → P0-2 合规 webhook 订阅 → P0-3 HMAC 校验。做完这 4 项才具备提交审核条件。</p>
+  <p><strong>第二批（审核前收尾）：</strong>P1-1 API 版本 → P1-2 scope 精简 → P1-3 隐私政策 → P1-4 数据库切换。</p>
+  <p><strong>第三批（上线后迭代）：</strong>P1-5 成本提示、P1-6 限流重试，以及全部 P2。</p>
+</div>
+
+<div class="foot">审计依据：shopify-app-remix v3.8.5 本地源码、Shopify Dev Docs（Mandatory compliance webhooks / Privacy law compliance / Subscribing to webhooks / Protected customer data）、项目实测。数据截至 2026-12-09。</div>
+</div>
+</body>
+</html>

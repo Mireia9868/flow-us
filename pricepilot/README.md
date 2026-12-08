@@ -61,8 +61,8 @@ npm run typecheck
 ## 4. 连接真实 Shopify 店铺
 
 1. 在 [Shopify Partners](https://www.shopify.com/partners) 创建 App，拿到 API Key / API Secret。
-2. 修改 `shopify.app.toml` 的 `application_url` 与 `redirect_urls` 为你的真实域名。
-3. 用 `shopify app dev`（Shopify CLI）启动，或手动配置 `.env`：
+2. 真实模式必须提供持久化 session storage：`shopify.server.ts` 已接入 `PrismaSessionStorage`，Session 表在 `prisma/schema.prisma`，首次部署前需跑 `prisma migrate deploy`。
+3. 配置 `.env`（本地联调用）：
 
 ```
 DEMO_MODE=0
@@ -70,20 +70,52 @@ DATABASE_URL="file:./dev.db"
 SHOPIFY_API_KEY=xxx
 SHOPIFY_API_SECRET=xxx
 SHOPIFY_APP_URL=https://your-domain.com
-SCOPES=read_products,write_products,read_inventory,write_discounts
+SCOPES=read_products,write_products,read_inventory
 ```
 
 4. 初始化数据库并启动：
 
 ```bash
-npx prisma migrate dev --name init
+npx prisma migrate deploy
 npm run build
 npm start
 ```
 
-所需权限：`read_products`、`write_products`、`read_inventory`（读取 `inventoryItem.unitCost`）、`write_discounts`（后续接入自动折扣 API）。
+所需权限：`read_products`、`write_products`、`read_inventory`（读取 `inventoryItem.unitCost`）。已移除未使用的 `write_discounts`。
 
 写回使用 Admin GraphQL `productVariantsBulkUpdate`，按 `productId` 分组、每批 50 个变体，避免大目录超时。
+
+---
+
+## 4b. Fly.io 部署
+
+当前配置使用 Fly.io 默认域名 `https://pricepilot.fly.dev`，SQLite 数据存在持久化卷 `/data`（单实例）。
+
+**注意**：`fly.toml` 的 `app = "pricepilot"` 是全局唯一名，若被占用，改成你自己的名字，并同步修改 `shopify.app.toml` 里的 `application_url` 和 3 条 `redirect_urls`。
+
+```bash
+# 1. 安装并登录 flyctl
+brew install flyctl && fly auth login
+
+# 2. 创建 app 和持久化卷（名字要和 fly.toml 一致）
+fly apps create pricepilot
+fly volumes create pricepilot_data --region iad --size 1
+
+# 3. 设置密钥（不要在 fly.toml 里写明文）
+fly secrets set SHOPIFY_API_KEY=xxx SHOPIFY_API_SECRET=xxx
+
+# 4. 部署
+fly deploy
+
+# 5. 查看状态与日志
+fly status && fly logs
+```
+
+部署后在 Shopify App 后台把 App URL 和回调地址改成 `https://pricepilot.fly.dev`（与 `shopify.app.toml` 一致），并用 `shopify app deploy` 推送 webhook 配置。
+
+**强制 webhook 已配置**：`shopify.app.toml` 订阅了 `app/uninstalled` 与三个 GDPR compliance topics；`webhooks.app.uninstalled.tsx` 和 `webhooks.compliance.tsx` 都用 `authenticate.webhook(request)` 校验 HMAC（无效签名自动返回 401）。
+
+**扩容路径**：当前 SQLite + 单实例适合中小目录。若要多实例或大目录，需切 PostgreSQL（改 `datasource provider`、`DATABASE_URL`，移除 volume 挂载），并把 `applyDecisions` 的限流重试接上。
 
 ---
 

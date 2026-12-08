@@ -1,22 +1,27 @@
-# Shopify CLI 配置模板。部署前把 application_url / redirect_urls 改成你的真实域名。
+# Shopify CLI 配置。Fly.io 部署域名：https://pricepilot.fly.dev
+# 若改了 fly.toml 的 app 名或绑定自定义域名，这里三处 URL 要同步替换。
 name = "pricepilot"
 handle = "pricepilot"
-application_url = "https://example.trycloudflare.com"
+application_url = "https://pricepilot.fly.dev"
 embedded = true
 
 [access_scopes]
-scopes = "read_products,write_products,read_inventory,write_discounts"
+scopes = "read_products,write_products,read_inventory"
 
 [webhooks]
-api_version = "2026-01"
+api_version = "2026-10"
 
 [[webhooks.subscriptions]]
 topics = ["app/uninstalled"]
 uri = "/webhooks/app/uninstalled"
 
+[[webhooks.subscriptions]]
+compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
+uri = "/webhooks/compliance"
+
 [auth]
 redirect_urls = [
-  "https://example.trycloudflare.com/auth/callback",
-  "https://example.trycloudflare.com/auth/shopify/callback",
-  "https://example.trycloudflare.com/api/auth/callback"
+  "https://pricepilot.fly.dev/auth/callback",
+  "https://pricepilot.fly.dev/auth/shopify/callback",
+  "https://pricepilot.fly.dev/api/auth/callback"
 ]
