@@ -1,0 +1,22 @@
+# Shopify CLI 配置模板。部署前把 application_url / redirect_urls 改成你的真实域名。
+name = "pricepilot"
+handle = "pricepilot"
+application_url = "https://example.trycloudflare.com"
+embedded = true
+
+[access_scopes]
+scopes = "read_products,write_products,read_inventory,write_discounts"
+
+[webhooks]
+api_version = "2026-01"
+
+[[webhooks.subscriptions]]
+topics = ["app/uninstalled"]
+uri = "/webhooks/app/uninstalled"
+
+[auth]
+redirect_urls = [
+  "https://example.trycloudflare.com/auth/callback",
+  "https://example.trycloudflare.com/auth/shopify/callback",
+  "https://example.trycloudflare.com/api/auth/callback"
+]

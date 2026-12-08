@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Shop {
+  id               String            @id
+  rulesJson        String?
+  guardrailsJson   String?
+  rules            Rule[]
+  jobs             Job[]
+  competitorPrices CompetitorPrice[]
+  createdAt        DateTime          @default(now())
+}
+
+model Rule {
+  id        String   @id @default(cuid())
+  shopId    String
+  name      String
+  strategy  String   // INVENTORY | MARGIN | COMPETITOR
+  enabled   Boolean  @default(true)
+  priority  Int      @default(100)
+  conditions Json
+  settings  Json
+  shop      Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([shopId, enabled])
+}
+
+model Job {
+  id          String      @id @default(cuid())
+  shopId      String
+  status      String      @default("PREVIEW") // PREVIEW | APPLIED | PARTIAL | ROLLED_BACK | DISCARDED
+  mode        String      @default("LIVE")    // DRY_RUN | LIVE
+  summary     Json
+  changesJson String?
+  changes     JobChange[]
+  shop        Shop        @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  createdAt   DateTime    @default(now())
+  appliedAt   DateTime?
+  rolledBackAt DateTime?
+
+  @@index([shopId, createdAt])
+}
+
+model JobChange {
+  id              String  @id @default(cuid())
+  jobId           String
+  productId       String
+  variantId       String
+  title           String
+  sku             String?
+  beforePrice     Float
+  afterPrice      Float
+  beforeCompareAt Float?
+  afterCompareAt  Float?
+  cost            Float?
+  inventory       Int?
+  competitorPrice Float?
+  reason          Json
+  warnings        Json
+  status          String  @default("PENDING") // PENDING | APPLIED | FAILED | ROLLED_BACK
+  error           String?
+  job             Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, variantId])
+}
+
+model CompetitorPrice {
+  id         String   @id @default(cuid())
+  shopId     String
+  sku        String
+  price      Float
+  currency   String   @default("USD")
+  url        String?
+  source     String   @default("CSV")
+  updatedAt  DateTime @updatedAt
+  shop       Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, sku])
+}
